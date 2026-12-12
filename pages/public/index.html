@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHook</title>
+<meta name="description" content="Solana alerts your agent sets up. When a wallet moves funds or a token's price moves, SoHook sends a signed POST to your Discord, Slack or any URL, with USD values and spam checks from CoinGecko.">
+<meta name="theme-color" content="#0a1f3c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SoHook">
+<meta property="og:description" content="Solana alerts your agent sets up. When a wallet moves funds or a token&#x27;s price moves, SoHook sends a signed POST to your Discord, Slack or any URL, with USD values and spam checks from CoinGecko.">
+<meta property="og:url" content="https://sohook.ozlab.xyz/">
+<meta property="og:image" content="https://sohook.ozlab.xyz/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A claw picks one Solana transfer out of a stream of them, next to the notification it sends: +1,250.5 USDC.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/markdown" href="https://sohook.ozlab.xyz/skill.md" title="SoHook skill.md, for agents">
+<style>
+@font-face { font-family: "Martian Mono"; font-style: normal; font-weight: 100 800; font-stretch: 75% 112.5%;
+  font-display: swap; src: url(fonts/martian-mono-normal-100-800.woff2) format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/courier-prime-normal-400.woff2) format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(fonts/courier-prime-normal-700.woff2) format("woff2"); }
+
+:root {
+  --sea: #0a1f3c;
+  --deep: #112d54;
+  --edge: #31507c;
+  --dim: #2b4466;
+  --flow: #6d87a9;
+  --foam: #eef3f8;
+  --hivis: #ffd60a;
+  --pad: clamp(20px, 4.4vw, 64px);
+  --mark: clamp(56px, 8.2vw, 120px);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--sea); color: var(--foam); }
+body { font-family: "Martian Mono", ui-monospace, monospace; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+:focus-visible { outline: 2px solid var(--hivis); outline-offset: 3px; }
+
+/* First screen: the water on top, the shore below it */
+.page { position: relative; min-height: 100svh; display: grid; grid-template-rows: minmax(360px, 1fr) auto; overflow: hidden; overflow: clip; }
+.water { position: relative; --x: calc(var(--pad) + 418px); --y: 50%; --cx: calc(var(--x) + 283px); }
+
+/* Every transfer on Solana, going past (a plausible slice, not live data) */
+.stream { position: absolute; top: 0; left: 0; right: 0; bottom: calc(-8px - var(--mark) * 0.46); display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-rows: minmax(0, 1fr);   gap: 0 28px; padding: 0 var(--pad); font-size: 11.5px; font-stretch: 87.5%; line-height: 22px; color: var(--flow);
+  -webkit-mask-image: linear-gradient(#000 0 66%, transparent 100%); mask-image: linear-gradient(#000 0 66%, transparent 100%); }
+.col { overflow: hidden; contain: paint; }
+.col ol { list-style: none; padding: 0; animation: rise var(--t, 90s) linear infinite; }
+.col li { white-space: nowrap; }
+.col li .sig { color: var(--dim); }
+.col li.spam { color: var(--dim); text-decoration: line-through; }
+@keyframes rise { to { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) { .col ol { animation: none; } }
+
+/* The catch, picked out by a claw on an arm. Script moves it around; these values are the first spot, and what shows without script. */
+.arm { position: absolute; z-index: 2; top: 0; left: var(--cx); width: 0; height: 0; transform-origin: 0 0; }
+.arm.back { z-index: 1; }
+.arm .drop { position: absolute; left: 0; top: 0; }
+.arm .rod { position: absolute; left: -1px; top: 0; width: 2px; height: calc(var(--y) - 37px); background: var(--hivis); }
+.arm .claw { position: absolute; left: -45px; top: calc(var(--y) - 39px); width: 90px; height: 67px; overflow: visible; color: var(--hivis); }
+.arm .carriage { position: absolute; left: -13px; top: 0; width: 26px; height: 7px; background: var(--hivis); }
+.claw path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.claw path.halo { stroke: var(--sea); stroke-width: 4.4; }
+.claw circle { fill: var(--sea); stroke: currentColor; stroke-width: 1.2; }
+.claw rect { fill: var(--hivis); }
+.catch { position: absolute; z-index: 1; left: var(--x); top: var(--y); transform-origin: 50% 0;
+  color: var(--sea); background: linear-gradient(var(--hivis), var(--hivis)) no-repeat 50% 0 / 100% 100%, var(--sea);
+  font-size: 11.5px; font-stretch: 87.5%; font-weight: 500; line-height: 22px; padding: 0 10px; white-space: nowrap;
+  box-shadow: 0 0 0 4px var(--sea); }
+.catch .grip { display: inline-block; width: 30px; }
+.tie { position: absolute; z-index: 1; left: calc(var(--x) + 372px); top: calc(var(--y) + 11px); width: 28px; height: 1px;
+  background: var(--hivis); transform-origin: left center; }
+
+/* What the hook_url receives, as a ticket: the amount first, then what it is worth and who it came from,
+   and on the stub, where it was delivered. */
+.note { position: absolute; z-index: 3; left: calc(var(--x) + 400px); top: calc(var(--y) - 22px); width: 26.5rem;
+  color: var(--sea); background: var(--foam); border-radius: 4px; box-shadow: 0 0 0 6px rgba(10, 31, 60, 0.88); }
+.note .main { padding: 14px 20px 16px; }
+.note .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; font-stretch: 87.5%; }
+.note .stamp { display: inline-block; font-size: 12px; font-weight: 800; font-stretch: 100%; letter-spacing: 0.04em; padding: 1px 7px;
+  border: 1.5px solid var(--sea); border-radius: 3px; transform: rotate(-6deg); }
+.note .amt { margin-top: 12px; font-size: clamp(28px, 2.4vw, 34px); font-weight: 800; font-stretch: 100%; letter-spacing: -0.035em;
+  line-height: 1; white-space: nowrap; }
+.note .amt .sym { font-size: 0.5em; font-weight: 600; letter-spacing: 0; margin-left: 0.3em; }
+.note .usd { margin-top: 9px; font-size: 14px; font-stretch: 87.5%; }
+.note .usd b { font-weight: 700; }
+.note .usd .who { margin-left: 10px; font-size: 12px; color: #586d8b; }
+.note .ign { margin-top: 8px; font-size: 11px; font-stretch: 87.5%; color: #586d8b; }
+.note .ign s { text-decoration-thickness: 1px; }
+.note .stub { position: relative; padding: 10px 20px 12px; border-top: 1.5px dashed #b2bfd0; font-size: 11px; font-stretch: 87.5%;
+  line-height: 1.75; color: #586d8b; }
+.note .stub::before, .note .stub::after { content: ""; position: absolute; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: var(--sea); }
+.note .stub::before { left: -7px; }
+.note .stub::after { right: -7px; }
+.note .stub p + p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.note .stub .tx { color: var(--sea); text-decoration: underline; text-decoration-color: #b2bfd0; text-underline-offset: 3px; }
+
+/* The shore: name, what it is, the one thing to copy */
+.shore { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 28px 64px;
+  padding: 8px var(--pad) 40px; }
+.mark { font-size: var(--mark); font-weight: 800; font-stretch: 112.5%; letter-spacing: -0.06em; line-height: 0.8; }
+.intro { margin-top: 30px; max-width: 64ch; font-size: clamp(13px, 1.05vw, 15px); font-stretch: 87.5%; line-height: 1.75; }
+.act { display: grid; gap: 16px; justify-items: end; }
+.paste { display: flex; font-size: 13px; border: 1px solid var(--foam); }
+.paste .read { padding: 13px 16px; white-space: nowrap; text-decoration: none; }
+.paste .read:hover { background: rgba(238, 243, 248, 0.08); }
+.paste button { font: inherit; border: 0; padding: 0 16px; background: var(--foam); color: var(--sea); cursor: pointer; }
+.paste button:hover { background: var(--hivis); }
+.links { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px 22px; font-size: 12px; font-stretch: 87.5%; color: var(--flow); }
+.links a { text-decoration: none; border-bottom: 1px solid var(--dim); }
+.links a:hover { color: var(--foam); border-color: var(--foam); }
+
+/* Second screen: skill.md as the agent reads it */
+.doc { background: #fff; color: #000; font-family: "Courier Prime", ui-monospace, monospace; padding: 28px var(--pad) 96px; min-height: 100svh; }
+.doc .url { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; padding-bottom: 22px; margin-bottom: 28px;
+  border-bottom: 1.5px solid #000; }
+.doc .url a { text-decoration: none; }
+.doc pre { font: inherit; font-size: clamp(13px, 1.04vw, 15px); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 96ch; }
+.doc .m { color: #8c8c8c; }
+.doc ::selection { background: var(--hivis); }
+
+@media (max-width: 899px) {
+  .water { --x: calc(var(--pad) + 22px); --y: 30%; }
+  .page { grid-template-rows: minmax(420px, 1fr) auto; }
+  .col li .sig, .catch .sig { display: none; }
+  .stream { grid-template-columns: 1fr; }
+  .col + .col { display: none; }
+  .tie { display: none; }
+  .note { left: var(--pad); right: var(--pad); width: auto; top: calc(var(--y) + 40px); }
+  .shore { grid-template-columns: 1fr; padding-bottom: 32px; }
+  .intro { margin-top: 22px; }
+  .act { justify-items: stretch; }
+  .links { justify-content: start; }
+  .paste { font-size: 12px; font-stretch: 75%; }
+  .paste .read { flex: 1; padding: 13px 12px; }
+  .doc .url span { display: none; }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  :root { --mark: 52px; }
+  .page { grid-template-rows: minmax(330px, 1fr) auto; }
+  .water { --y: 20%; }
+  .intro { margin-top: 16px; line-height: 1.65; }
+}
+</style>
+</head>
+<body>
+<main>
+<section class="page">
+  <div class="water" aria-hidden="true">
+    <div class="stream"></div>
+    <div class="arm back"><div class="drop">
+      <svg class="claw" viewBox="0 0 64 48" style="color: rgb(205, 172, 8)"><path class="halo" d="M34.50 8.00 L38.50 19.00 L38.00 32.00 L33.00 40.00"/><path d="M34.50 8.00 L38.50 19.00 L38.00 32.00 L33.00 40.00"/><circle cx="38.50" cy="19.00" r="2"/></svg>
+    </div></div>
+    <span class="catch"><span class="sig">4mXkR2…Vb2Q  </span><span class="body">9WzD…AWWM → 7xKX…sgAs</span><span class="grip"></span><span class="amt">1,250.50 USDC</span></span>
+    <span class="tie"></span>
+    <div class="arm front">
+      <div class="drop">
+        <div class="rod"></div>
+        <svg class="claw" viewBox="0 0 64 48"><path class="halo" d="M29.50 8.00 L25.50 19.00 L26.00 32.00 L31.00 40.00"/><path d="M29.50 8.00 L25.50 19.00 L26.00 32.00 L31.00 40.00"/><circle cx="25.50" cy="19.00" r="2"/><rect x="24" y="0" width="16" height="10" rx="2"/></svg>
+      </div>
+      <div class="carriage"></div>
+    </div>
+    <div class="note">
+      <div class="main">
+        <p class="top"><span class="label">Main wallet inflow</span><span class="stamp">204</span></p>
+        <p class="amt"><span class="num">+1,250.5</span><span class="sym">USDC</span></p>
+        <p class="usd"><b>≈ $1,250.75</b><span class="who">from 9WzD…AWWM</span></p>
+        <p class="ign" hidden><s></s><span></span></p>
+      </div>
+      <div class="stub">
+        <p>POST discord.com/api/webhooks/…</p>
+        <p><span class="tx">solscan.io/tx/4mXkR2…Vb2Q</span><span>Data provided by CoinGecko</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="shore">
+    <div>
+      <h1 class="mark">SoHook</h1>
+      <p class="intro">Tell your agent what to watch on Solana: a wallet's transfers, or a token's price. It sets the alert here over MCP or HTTP, with no sign-up. When it happens, SoHook sends a signed POST to your Discord, Slack or any https URL, with USD values and spam checks from CoinGecko.</p>
+    </div>
+    <div class="act">
+      <div class="paste"><a class="read" href="#skill">Read sohook.ozlab.xyz/skill.md</a><button type="button" data-copy="Read https://sohook.ozlab.xyz/skill.md">Copy</button></div>
+      <p class="links"><a href="#skill">skill.md</a><span>MCP sohook.ozlab.xyz/mcp</span><a href="https://www.coingecko.com/">Data provided by CoinGecko</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="doc" id="skill" aria-label="skill.md">
+  <p class="url"><a href="https://sohook.ozlab.xyz/skill.md">sohook.ozlab.xyz/skill.md</a><span>text/markdown</span></p>
+  <pre>---
+name: sohook-onchain-alerts
+description: Create Solana on-chain alerts (wallet transfers, price moves) that POST each matching event to a hook URL. Use when the user asks to be told when a wallet receives or sends tokens, or when a token's price moves.
+---
+
+# SoHook: on-chain alerts for agents
+
+Base URL: https://sohook.ozlab.xyz
+
+## 1. Get a key (once)
+
+```
+curl -X POST https://sohook.ozlab.xyz/v1/keys
+```
+Returns `api_key` (send it as `Authorization: Bearer sohook_…`) and `signing_secret` (verifies the POSTs you receive). Both are shown once.
+MCP (streamable HTTP): `https://sohook.ozlab.xyz/mcp` with the same header. Tools: create_alert, list_alerts, delete_alert, recent_events.
+
+## 2. Turn the request into a filter
+
+Every filter needs `hook_url`: a public https URL you control. Matching events are POSTed there.
+
+Wallet activity:
+```json
+{"type":"wallet_transfer","address":"&lt;solana wallet&gt;","direction":"in","asset":"any","min_usd":1000,"label":"Main wallet inflow","hook_url":"https://…"}
+```
+- `direction`: `in` (default), `out`, `any`
+- `asset`: `any` (default), `SOL`, `USDC`, `USDT`, or a token mint address. Other symbols are rejected so a fake token can't match.
+- `min_usd`: USD value from CoinGecko's onchain prices. `min_amount`: token units.
+- With `asset: "any"`, tokens CoinGecko can't price, honeypots and dust are not forwarded (see recent events for why).
+
+Price moves:
+```json
+{"type":"price_move","asset":"&lt;mint, or SOL/USDC/USDT&gt;","window":"1h","change_pct":20,"direction":"up","hook_url":"https://…"}
+```
+- `window`: `5m`, `1h` (default), `6h`, `24h`; `direction`: `up` (default), `down`, `any`
+
+## 3. Calls
+
+- Create: `POST https://sohook.ozlab.xyz/v1/alerts` with the filter as the body → `{"id","summary",...}`. **Read `summary` back to the user to confirm.**
+- List: `GET https://sohook.ozlab.xyz/v1/alerts` (active, plus any the service paused, with the reason)
+- Delete: `DELETE https://sohook.ozlab.xyz/v1/alerts/&lt;id&gt;`
+- What fired: `GET https://sohook.ozlab.xyz/v1/events?limit=10`
+
+## 4. What your hook_url receives
+
+`POST` with `content-type: application/json`, one compact object (usually under 2,000 characters):
+
+```json
+{"content":"Main wallet inflow\nReceived 1,250.5 USDC (≈ $1,250.75) from 9WzD…AWWM\nhttps://solscan.io/tx/4mXk…\nData provided by CoinGecko",
+ "text":"(same as content)",
+ "event_id":"4mXk…:al_a2ni…","alert_id":"al_a2ni…","label":"Main wallet inflow","type":"wallet_transfer","chain":"solana",
+ "wallet":"7xKX…","signature":"4mXk…","time":"2026-12-11T07:30:00.000Z",
+ "transfers":[{"direction":"in","from":"9WzD…","to":"7xKX…","symbol":"USDC","mint":"EPjF…","amount":1250.5,"usd":1250.75}],
+ "ignored":[{"symbol":"Sp4m…","mint":"Sp4m…","amount":1000000,"reason":"no CoinGecko price, likely spam"}],
+ "explorer":"https://solscan.io/tx/4mXk…"}
+```
+A transfer of any token other than USDC, USDT or SOL also carries `risk` from CoinGecko: `{"gt_score","honeypot","mint_authority","freeze_authority"}`.
+
+price_move has `symbol`, `mint`, `window`, `change_pct`, `threshold_pct`, `direction`, `price_usd`, `pool` and a GeckoTerminal `explorer` link instead.
+
+`content` (Discord) and `text` (Slack, Telegram) carry the same message, so a chat webhook URL works as hook_url directly.
+
+Headers: `x-sohook-event-id`, `x-sohook-timestamp`, `x-sohook-signature: sha256=&lt;hex HMAC-SHA256 of "${timestamp}.${raw body}" with signing_secret&gt;`.
+Verify the signature, then deduplicate on the event id: failed deliveries are retried (30 s, 2 min, 10 min, 1 h, 6 h).
+Answer `410 Gone` to turn the alert off. An alert also pauses itself after 3 deliveries fail for good in a day, or after 60 events in an hour.
+
+Data provided by CoinGecko.</pre>
+</section>
+</main>
+
+<script>
+// A plausible slice of Solana transfers. Not live data.
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+let seed = 20261211;
+const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+const b58 = (n) => Array.from({ length: n }, () => B58[Math.floor(rnd() * 58)]).join('');
+const addr = () => `${b58(4)}…${b58(4)}`;
+const tokens = [
+  ['SOL', 0.01, 60, 2], ['USDC', 1, 8000, 2], ['USDT', 1, 5000, 2], ['JUP', 5, 9000, 1], ['BONK', 1e5, 9e7, 0],
+  ['WIF', 1, 600, 2], ['JTO', 1, 900, 2], ['PYTH', 10, 20000, 0], ['RAY', 1, 800, 2], ['JitoSOL', 0.05, 30, 3],
+];
+const spam = ['SP4M', 'CLAIM', 'FREE-SOL', 'AIRDROP', 'USDC.e2'];
+const fmt = (n, d) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+function row() {
+  const li = document.createElement('li');
+  const isSpam = rnd() < 0.14;
+  let amt, sym;
+  if (isSpam) { sym = spam[Math.floor(rnd() * spam.length)]; amt = fmt(Math.round(10 ** (4 + rnd() * 3)), 0); li.className = 'spam'; }
+  else { const t = tokens[Math.floor(rnd() * tokens.length)]; sym = t[0]; amt = fmt(t[1] + (t[2] - t[1]) * rnd() ** 3, t[3]); }
+  li.innerHTML = `<span class="sig">${b58(6)}…${b58(4)}</span>  ${addr()} → ${addr()}  ${amt} ${sym}`;
+  return li;
+}
+const water = document.querySelector('.water');
+const stream = document.querySelector('.stream');
+const mobile = matchMedia('(max-width: 899px)');
+const narrow = () => mobile.matches;
+// As many columns as the grid has room for (360px each, 28px apart), set outright so none wraps into a second row.
+let built = { cols: 0, n: 0 };
+function build() {
+  const pad = parseFloat(getComputedStyle(stream).paddingLeft);
+  const cols = narrow() ? 1 : Math.max(1, Math.floor((stream.clientWidth - 2 * pad + 28) / 388));
+  // Just enough rows to cover a column, twice over for a seamless loop.
+  const n = Math.ceil(stream.clientHeight / 22) + 6;
+  if (cols === built.cols && n <= built.n) return;
+  built = { cols, n };
+  stream.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  stream.replaceChildren();
+  for (let c = 0; c < cols; c++) {
+    const col = document.createElement('div');
+    col.className = 'col';
+    const ol = document.createElement('ol');
+    ol.style.setProperty('--t', `${(n * 22) / Math.max(18, 33 - c * 5)}s`); // 33, 28, 23… px/s
+    const rows = Array.from({ length: n }, row);
+    rows.forEach((r) => ol.append(r));
+    rows.forEach((r) => ol.append(r.cloneNode(true)));
+    col.append(ol);
+    stream.append(col);
+  }
+}
+build();
+let resizing;
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(build, 200); });
+
+// The catch, on a loop, as a claw machine: the carriage runs along the top to a spot, the claw drops and closes on
+// a transfer, the notification opens beside it and is written out, then the arm lifts the catch out of the water.
+// The first catch lands in a fixed spot; later ones land at random inside a box where the note fits.
+const catches = [
+  { sig: '4mXkR2…Vb2Q', row: '9WzD…AWWM → 7xKX…sgAs', amt: '1,250.50 USDC', label: 'Main wallet inflow',
+    sign: '+', n: 1250.5, d: 1, sym: 'USDC', usd: '≈ $1,250.75', who: 'from 9WzD…AWWM' },
+  { sig: '3vTqL8…Hc1e', row: '7xKX…sgAs → Fq3L…Zt8e', amt: '4,000.00 USDT', label: 'Treasury outflow',
+    sign: '−', n: 4000, d: 0, sym: 'USDT', usd: '≈ $4,001.20', who: 'to Fq3L…Zt8e' },
+  { sig: '5RbnW1…kP9s', row: '2bQv…Mx4N → 7xKX…sgAs', amt: '18,600.00 USDC', label: 'Wallet 7xKX…sgAs',
+    sign: '+', n: 18600, d: 0, sym: 'USDC', usd: '≈ $18,601.86', who: 'from 2bQv…Mx4N',
+    ign: ['+1,000,000 Sp4m…7Qz2', ' ignored: likely spam'] },
+];
+// The arm is drawn twice: the near half (rod, hub, near prong) in front of the row, the far prong behind it.
+const arms = [water.querySelector('.arm.front'), water.querySelector('.arm.back')];
+const drops = arms.map((a) => a.querySelector('.drop'));
+const [near, far] = arms.map((a) => a.querySelector('.claw'));
+const catchRow = water.querySelector('.catch');
+const tie = water.querySelector('.tie');
+const note = water.querySelector('.note');
+const part = (s) => note.querySelector(s);
+const SEA = '#0a1f3c', FLOW = '#6d87a9';
+const LIFT = -8; // how far the claw raises the row once it has it
+const DEG = Math.PI / 180, OPEN = 30 * DEG, PINCH = 3 * DEG, TURN = 90 * DEG;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const smooth = (u) => u * u * (3 - 2 * u);
+const span = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
+
+async function play(el, keyframes, options) {
+  const a = el.animate(keyframes, { fill: 'forwards', ...options });
+  await a.finished;
+  a.commitStyles();
+  a.cancel();
+}
+const moveArm = (keyframes, options) => Promise.all(arms.map((a) => play(a, keyframes, options)));
+const moveDrop = (keyframes, options) => Promise.all(drops.map((d) => play(d, keyframes, options)));
+const setArm = (t) => arms.forEach((a) => (a.style.transform = t));
+const setDrop = (t) => drops.forEach((d) => (d.style.transform = t));
+// Runs fn(progress 0→1) once a frame for ms.
+function tween(ms, fn) {
+  return new Promise((done) => {
+    const t0 = performance.now();
+    const step = (now) => {
+      const u = Math.min(1, (now - t0) / ms);
+      fn(u);
+      if (u < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+// A damped spring from x0 with velocity v0 (px/s) back to 0, as keyframes.
+function spring(x0, v0, k, c, css) {
+  const dt = 1 / 120, frames = [];
+  let x = x0, v = v0;
+  for (let i = 0; i < 480; i++) {
+    frames.push({ transform: css(x) });
+    v += (-k * x - c * v) * dt;
+    x += v * dt;
+    if (i > 12 && Math.abs(x) < 0.08 && Math.abs(v) < 1.5) break;
+  }
+  frames.push({ transform: css(0) });
+  return [frames, { duration: (frames.length - 1) * dt * 1000 }];
+}
+// The carriage runs dx px along the top (smoothstep), and the claw hangs from it like a pendulum:
+// it trails while the carriage speeds up, swings ahead as it brakes, then settles.
+function travel(dx) {
+  const T = clamp(Math.abs(dx) / 750, 0.4, 1), dt = 1 / 120, w = 2 * Math.PI * 1.3, damp = 3.2, G = 70000;
+  const frames = [];
+  let th = 0, v = 0;
+  for (let t = 0; t <= T + 1.1; t += dt) {
+    const u = Math.min(1, t / T);
+    const a = t < T ? (dx * 6 * (1 - 2 * u)) / (T * T) : 0;
+    frames.push({ transform: `translateX(${(-dx * (1 - u * u * (3 - 2 * u))).toFixed(2)}px) rotate(${((th * 180) / Math.PI).toFixed(3)}deg)` });
+    v += (-w * w * (th - a / G) - damp * v) * dt;
+    th += v * dt;
+  }
+  frames.push({ transform: 'none' });
+  return [frames, { duration: (frames.length - 1) * dt * 1000 }];
+}
+// The claw as a small 3D object: two prongs on a hub, turned th about the arm (0: left and right; 90°: one in
+// front of the row and one behind it) and opened ph, seen from a little to the left, at the claw's own height,
+// so its joints stay level as it turns.
+const PRONG = [[5, 8], [13, 19], [12, 32], [2, 40]]; // the right prong, closed: pivot, elbow, knuckle, tip
+function prongAt(side, th, ph) {
+  const [pu, pv] = PRONG[0], c = Math.cos(ph), s = Math.sin(ph);
+  return PRONG.map(([u, v]) => {
+    const w = side * (pu + (u - pu) * c + (v - pv) * s); // along the line the prongs close on
+    const y = pv - (u - pu) * s + (v - pv) * c;
+    const x = w * Math.cos(th), z = w * Math.sin(th); // z toward the viewer
+    return [32 + x - 0.5 * z, y];
+  });
+}
+function pose(th, ph) {
+  for (const [svg, side] of [[near, 1], [far, -1]]) {
+    const p = prongAt(side, th, ph);
+    const d = `M${p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L')}`;
+    svg.querySelectorAll('path').forEach((el) => el.setAttribute('d', d));
+    const j = svg.querySelector('circle');
+    j.setAttribute('cx', p[1][0].toFixed(2));
+    j.setAttribute('cy', p[1][1].toFixed(2));
+  }
+  // The far prong darkens as it turns away.
+  const k = 0.42 * Math.sin(th);
+  far.style.color = `rgb(${Math.round(255 - 120 * k)}, ${Math.round(214 - 100 * k)}, ${Math.round(10 - 4 * k)})`;
+}
+
+function fill(c, full) {
+  catchRow.querySelector('.sig').textContent = `${c.sig}  `;
+  catchRow.querySelector('.body').textContent = c.row;
+  catchRow.querySelector('.amt').textContent = c.amt;
+  part('.label').textContent = c.label;
+  part('.num').textContent = c.sign + fmt(full ? c.n : 0, c.d);
+  part('.sym').textContent = c.sym;
+  part('.usd b').textContent = c.usd;
+  part('.who').textContent = c.who;
+  part('.ign').hidden = !c.ign;
+  if (c.ign) { part('.ign s').textContent = c.ign[0]; part('.ign span').textContent = c.ign[1]; }
+  part('.tx').textContent = `solscan.io/tx/${c.sig}`;
+}
+
+// Where the next catch lands: on a column's text, and never where the note would leave the water.
+function place(c, first, prev) {
+  fill(c, true);
+  note.style.visibility = 'hidden';
+  const W = water.clientWidth, H = water.clientHeight;
+  const pad = parseFloat(getComputedStyle(stream).paddingLeft);
+  const wl = water.getBoundingClientRect().left;
+  const rowW = catchRow.offsetWidth, noteW = note.offsetWidth, noteH = note.offsetHeight;
+  let x, y;
+  if (!narrow()) {
+    const lefts = [...stream.querySelectorAll('.col')].map((el) => Math.round(el.getBoundingClientRect().left - wl) - 10);
+    const fit = lefts.filter((l) => l + rowW + 28 + noteW <= W - pad);
+    const xs = fit.length ? fit : [Math.round(pad) - 10];
+    const yMin = Math.max(130, H * 0.24), yMax = Math.max(yMin, H - noteH + LIFT);
+    if (first) { x = xs[Math.min(1, xs.length - 1)]; y = clamp(H * 0.5, yMin, yMax); }
+    else {
+      for (let k = 0; k < 12; k++) {
+        x = xs[Math.floor(Math.random() * xs.length)];
+        y = yMin + Math.random() * (yMax - yMin);
+        if (!prev || x !== prev.x || Math.abs(y - prev.y) > 120) break;
+      }
+    }
+    y = Math.round(y);
+    Object.assign(note.style, { left: `${x + rowW + 28}px`, top: `${y - 14 + LIFT}px` });
+    Object.assign(tie.style, { left: `${x + rowW}px`, top: `${y + 11 + LIFT}px` });
+  } else {
+    x = Math.round(pad) - 10;
+    // The note sits under the row and must end above the SoHook name, whose glyphs rise into the water.
+    const yMin = Math.max(80, H * 0.16), yMax = Math.max(yMin, H - noteH - 56);
+    y = Math.round(first ? clamp(H * 0.3, yMin, yMax) : yMin + Math.random() * (yMax - yMin));
+    note.style.top = `${y + 40 + LIFT}px`;
+  }
+  // The claw takes the row by the gap before the amount, and the row lights up outward from there.
+  const grip = catchRow.querySelector('.grip');
+  const gx = grip.offsetLeft + grip.offsetWidth / 2;
+  catchRow.style.backgroundPosition = `${((gx / rowW) * 100).toFixed(2)}% 0`;
+  const cx = Math.round(x + gx);
+  water.style.setProperty('--x', `${x}px`);
+  water.style.setProperty('--y', `${y}px`);
+  water.style.setProperty('--cx', `${cx}px`);
+  return { x, y, cx };
+}
+
+const fadeIn = (el, ms = 200) => play(el, [{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'ease-out' });
+
+async function fish() {
+  let prev = null;
+  // The claw starts at its home on the right, closed, facing the viewer.
+  let at = water.clientWidth - (narrow() ? 40 : parseFloat(getComputedStyle(stream).paddingLeft) + 40);
+  pose(0, 0);
+  for (let i = 0; ; i++) {
+    const c = catches[i % catches.length];
+    prev = place(c, i === 0, prev);
+    const { y, cx } = prev;
+    const wide = !narrow();
+    const parked = -(y - 65), out = -(y + 70); // the claw waiting just under the top; the claw and its catch gone over it
+    fill(c, false);
+    for (const s of ['.stamp', '.usd', '.ign']) part(s).style.opacity = 0;
+    Object.assign(catchRow.style, { opacity: 0, transform: 'none' });
+    Object.assign(note.style, { visibility: 'hidden', opacity: '', clipPath: '', transform: '' });
+    tie.style.transform = 'scaleX(0)';
+    setDrop(`translateY(${parked}px)`);
+    setArm(`translateX(${at - cx}px)`);
+    await sleep(i === 0 ? 250 : 350);
+
+    // The carriage runs to the spot; the claw swings behind it and settles.
+    if (Math.abs(cx - at) > 2) await moveArm(...travel(cx - at));
+    setArm('none');
+    at = cx;
+
+    // The claw opens and drops, turning a quarter turn on the way down so it comes down across the row:
+    // one prong in front of it, one behind. A transfer comes up with the stream underneath.
+    const down = clamp((y - 65) * 1.5, 560, 900);
+    const rowIn = sleep(Math.max(0, down - 560)).then(() => play(catchRow, [
+      { opacity: 0, transform: 'translateY(18px)', backgroundSize: '0% 100%', color: FLOW },
+      { opacity: 1, transform: 'translateY(11px)', backgroundSize: '0% 100%', color: FLOW, offset: 0.35 },
+      { opacity: 1, transform: 'translateY(0)', backgroundSize: '0% 100%', color: FLOW },
+    ], { duration: 620 }));
+    await Promise.all([
+      moveDrop([{ transform: `translateY(${parked}px)` }, { transform: 'translateY(0)' }], { duration: down, easing: 'cubic-bezier(.45,0,.55,1)' }),
+      tween(down, (u) => pose(TURN * smooth(span(u, 0.1, 0.75)), OPEN * smooth(span(u, 0, 0.3)))),
+    ]);
+    await Promise.all([moveDrop(...spring(0, 70, 320, 18, (v) => `translateY(${v.toFixed(2)}px)`)), rowIn]);
+
+    // Pinch: the prongs close on the row from both faces, it lights up from where it is held, and the claw raises it.
+    await tween(240, (u) => pose(TURN, u < 0.7 ? OPEN - (OPEN + PINCH) * smooth(u / 0.7) : -PINCH * (1 - smooth((u - 0.7) / 0.3))));
+    play(catchRow, [{ backgroundSize: '0% 100%', color: FLOW }, { backgroundSize: '100% 100%', color: SEA }], { duration: 300, easing: 'ease-out' });
+    const raise = { duration: 340, easing: 'cubic-bezier(.3,0,.2,1)' };
+    await Promise.all([
+      moveDrop([{ transform: 'translateY(0)' }, { transform: `translateY(${LIFT}px)` }], raise),
+      play(catchRow, [{ transform: 'translateY(0)' }, { transform: `translateY(${LIFT}px)` }], raise),
+    ]);
+
+    // A ticket prints out beside it: the amount counts up, then its value and the other side, then the stamp.
+    // Close the clip before showing it, or the whole ticket flashes while the tie draws.
+    Object.assign(note.style, { clipPath: 'inset(-7px -7px calc(100% + 7px) -7px)', transform: 'translateY(-6px)' });
+    note.style.visibility = 'visible';
+    if (wide) await play(tie, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 160, easing: 'ease-out' });
+    await play(note, [{ clipPath: 'inset(-7px -7px calc(100% + 7px) -7px)', transform: 'translateY(-6px)' },
+      { clipPath: 'inset(-7px -7px -7px -7px)', transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    note.style.clipPath = '';
+    await tween(640, (u) => { part('.num').textContent = c.sign + fmt(c.n * (1 - (1 - u) ** 3), c.d); });
+    await fadeIn(part('.usd'));
+    if (c.ign) await fadeIn(part('.ign'));
+    await play(part('.stamp'), [
+      { opacity: 0, transform: 'rotate(-16deg) scale(1.9)' },
+      { opacity: 1, transform: 'rotate(-5deg) scale(.93)', offset: 0.7 },
+      { opacity: 1, transform: 'rotate(-6deg) scale(1)' },
+    ], { duration: 240, easing: 'cubic-bezier(.4,0,.7,1)' });
+    await sleep(3400);
+
+    // The note folds away and the arm lifts the catch up out of the water.
+    if (wide) play(tie, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 160, easing: 'ease-in' });
+    await play(note, [{ clipPath: 'inset(-7px -7px -7px -7px)', opacity: 1 }, { clipPath: 'inset(-7px -7px calc(100% + 7px) -7px)', opacity: 0.4 }], { duration: 260, easing: 'ease-in' });
+    note.style.visibility = 'hidden';
+    const up = { duration: 900, easing: 'cubic-bezier(.5,0,.75,.3)' };
+    await Promise.all([
+      moveDrop([{ transform: `translateY(${LIFT}px)` }, { transform: `translateY(${out}px)` }], up),
+      play(catchRow, [{ transform: `translateY(${LIFT}px)` }, { transform: `translateY(${out}px)` }], up),
+    ]);
+    // It comes back down empty, turning to face the viewer again, and waits.
+    catchRow.style.opacity = 0;
+    await Promise.all([
+      moveDrop([{ transform: `translateY(${out}px)` }, { transform: `translateY(${parked}px)` }], { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }),
+      tween(560, (u) => pose(TURN * (1 - smooth(u)), 0)),
+    ]);
+  }
+}
+
+if ('animate' in Element.prototype && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  arms.forEach((a) => (a.style.visibility = 'hidden'));
+  catchRow.style.opacity = 0;
+  tie.style.transform = 'scaleX(0)';
+  note.style.visibility = 'hidden';
+  document.fonts.ready.then(() => { arms.forEach((a) => (a.style.visibility = '')); fish(); });
+} else {
+  document.fonts.ready.then(() => {
+    place(catches[0], true, null);
+    pose(TURN, 0);
+    setDrop(`translateY(${LIFT}px)`);
+    catchRow.style.transform = `translateY(${LIFT}px)`;
+    note.style.visibility = 'visible';
+  });
+}
+
+// skill.md: the copy above is from build time; on the live site, show what /skill.md serves now.
+const md = document.querySelector('.doc pre');
+function renderMd(src) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let fence = false;
+  return src.split('\n').map((line) => {
+    const e = esc(line);
+    if (line.startsWith('```')) { fence = !fence; return `<span class="m">${e}</span>`; }
+    if (fence) return e;
+    if (line === '---') return `<span class="m">${e}</span>`;
+    const h = line.match(/^(#+ )(.*)$/);
+    if (h) return `<span class="m">${esc(h[1])}</span><b>${esc(h[2])}</b>`;
+    return e.replace(/`([^`]+)`/g, '<span class="m">`</span>$1<span class="m">`</span>')
+      .replace(/\*\*([^*]+)\*\*/g, '<span class="m">**</span><b>$1</b><span class="m">**</span>');
+  }).join('\n');
+}
+md.innerHTML = renderMd(md.textContent);
+if (location.protocol === 'https:') {
+  fetch('/skill.md').then((r) => (r.ok ? r.text() : null)).then((t) => {
+    if (t && t.includes(location.origin)) md.innerHTML = renderMd(t.trimEnd());
+  }).catch(() => {});
+}
+
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(b.dataset.copy);
+  b.textContent = 'Copied';
+  setTimeout(() => (b.textContent = 'Copy'), 1600);
+}));
+</script>
+</body>
+</html>

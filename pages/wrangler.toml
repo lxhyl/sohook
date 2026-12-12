@@ -1,0 +1,12 @@
+# The website (static files in public/) and the API on one host. A Pages project, so a custom
+# domain needs only a CNAME at whichever DNS provider holds it.
+# The API paths listed in public/_routes.json run functions/[[path]].ts, which hands the request,
+# headers and body untouched, to the API Worker (internal name "ehook") over a service binding. Everything else is static.
+# Deploy: ../worker/node_modules/.bin/wrangler pages deploy --project-name sohook --branch main
+name = "sohook"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-11-01"
+
+[[services]]
+binding = "API"
+service = "ehook"

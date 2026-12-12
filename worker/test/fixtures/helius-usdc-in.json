@@ -1,0 +1,59 @@
+[
+  {
+    "description": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM transferred 1,250.5 USDC to 7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU.",
+    "type": "TRANSFER",
+    "source": "SYSTEM_PROGRAM",
+    "fee": 5000,
+    "feePayer": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+    "signature": "4mXk9Ytq1wP8u7d1nF5r3QpD2hJvZs6aLbC8eNoGiTyUkRwSxVq2FmPzH7jKd9LcBn3QvW5tYr1Ua8XeSgMhDp6",
+    "slot": 389000000,
+    "timestamp": 1765440000,
+    "nativeTransfers": [
+      { "fromUserAccount": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "toUserAccount": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "amount": 1500 }
+    ],
+    "tokenTransfers": [
+      {
+        "fromTokenAccount": "3emsAVdmGKERbHjmGfQ6oZ1e35dkf5iYcS6U4CPKFVaa",
+        "toTokenAccount": "BAs1jBX6kmTB9vDdPoHyfMnUmkEw89zxL8nJVXgbBA8m",
+        "fromUserAccount": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+        "toUserAccount": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+        "tokenAmount": 1250.5,
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "tokenStandard": "Fungible"
+      },
+      {
+        "fromTokenAccount": "5GdHgkhgqv3axq9Lj7KJ3J5hCwzkg8yDrUbXRXdSXrPy",
+        "toTokenAccount": "6ZRCB7AAqGre6c72PRz3MHLC73VMYvJ8bi9KHf1HFpNk",
+        "fromUserAccount": "Fake1111111111111111111111111111111111111",
+        "toUserAccount": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+        "tokenAmount": 1000000,
+        "mint": "Sp4mTokenMint11111111111111111111111111111",
+        "tokenStandard": "Fungible"
+      }
+    ],
+    "accountData": [
+      { "account": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "nativeBalanceChange": -6500, "tokenBalanceChanges": [] },
+      {
+        "account": "3emsAVdmGKERbHjmGfQ6oZ1e35dkf5iYcS6U4CPKFVaa",
+        "nativeBalanceChange": 0,
+        "tokenBalanceChanges": [
+          { "userAccount": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "tokenAccount": "3emsAVdmGKERbHjmGfQ6oZ1e35dkf5iYcS6U4CPKFVaa", "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "rawTokenAmount": { "tokenAmount": "-1250500000", "decimals": 6 } }
+        ]
+      },
+      {
+        "account": "BAs1jBX6kmTB9vDdPoHyfMnUmkEw89zxL8nJVXgbBA8m",
+        "nativeBalanceChange": 0,
+        "tokenBalanceChanges": [
+          { "userAccount": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "tokenAccount": "BAs1jBX6kmTB9vDdPoHyfMnUmkEw89zxL8nJVXgbBA8m", "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "rawTokenAmount": { "tokenAmount": "1250500000", "decimals": 6 } }
+        ]
+      },
+      {
+        "account": "6ZRCB7AAqGre6c72PRz3MHLC73VMYvJ8bi9KHf1HFpNk",
+        "nativeBalanceChange": 0,
+        "tokenBalanceChanges": [
+          { "userAccount": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "tokenAccount": "6ZRCB7AAqGre6c72PRz3MHLC73VMYvJ8bi9KHf1HFpNk", "mint": "Sp4mTokenMint11111111111111111111111111111", "rawTokenAmount": { "tokenAmount": "1000000000000", "decimals": 6 } }
+        ]
+      }
+    ]
+  }
+]

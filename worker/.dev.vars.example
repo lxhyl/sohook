@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `wrangler dev` (git ignores .dev.vars). Never commit real values.
+HELIUS_API_KEY=
+# Any long random string. Helius echoes it in the Authorization header of each push.
+HELIUS_AUTH_SECRET=
+COINGECKO_API_KEY=
+# Any long random string. Each account's hook signing secret is derived from it.
+SIGNING_SECRET=
+# Local dev only: allow hook_url to be http://localhost / 127.0.0.1.
+DEV_ALLOW_LOCAL_HOOKS=true

@@ -1,0 +1,59 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // A template: set database_id, PUBLIC_URL and ALT_HOSTNAMES to your own (see README, Self-hosting).
+  // The Worker and its D1 database are named "ehook", SoHook's working name.
+  "name": "ehook",
+  // No workers.dev or preview URLs: their hostnames carry the account name. The Pages project
+  // (../pages) reaches this Worker over a service binding.
+  "workers_dev": false,
+  "preview_urls": false,
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "dev": { "ip": "127.0.0.1", "port": 8799 },
+  "observability": { "enabled": true },
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+
+  // Every minute: price_move checks, delivery retries, Helius address sync.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ehook",
+      // Yours: `wrangler d1 create ehook` prints it. Local dev works with this placeholder.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "vars": {
+    // Your public origin (e.g. the Pages custom domain). Helius pushes to PUBLIC_URL/ingest/helius.
+    "PUBLIC_URL": "https://sohook.example.com",
+    "HELIUS_API_BASE": "https://mainnet.helius-rpc.com",
+    // "enhanced" for mainnet, "enhancedDevnet" for devnet testing.
+    "HELIUS_WEBHOOK_TYPE": "enhanced",
+    "COINGECKO_BASE": "https://pro-api.coingecko.com/api/v3",
+    // Also watch a wallet's existing token accounts: an SPL transfer to an existing account may not touch the wallet itself.
+    "WATCH_TOKEN_ACCOUNTS": "true",
+    "MAX_ALERTS_PER_USER": "10",
+    "MAX_WATCHED_WALLETS": "200",
+    // Abuse limits: deliveries per account per day, and events per alert per hour before the alert pauses itself.
+    "MAX_DELIVERIES_PER_DAY": "500",
+    "MAX_EVENTS_PER_ALERT_HOUR": "60",
+    // Hook POSTs per cron run. Workers Free allows 50 subrequests (fetch and D1) per invocation.
+    "DELIVERIES_PER_RUN": "10",
+    // Other hosts that reach this Worker through the Pages front, comma-separated (e.g. <project>.pages.dev).
+    "ALT_HOSTNAMES": ""
+  },
+
+  "ratelimits": [
+    // POST /v1/keys: new API keys per IP per minute.
+    { "name": "KEY_LIMITER", "namespace_id": "2001", "simple": { "limit": 3, "period": 60 } },
+    // Authenticated MCP/REST calls per API key per minute.
+    { "name": "API_LIMITER", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } }
+  ]
+
+  // Secrets (wrangler secret put NAME; locally in .dev.vars):
+  // HELIUS_API_KEY, HELIUS_AUTH_SECRET, COINGECKO_API_KEY, SIGNING_SECRET
+}
