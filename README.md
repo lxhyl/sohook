@@ -4,7 +4,7 @@ SoHook lets an AI agent set up Solana alerts for you. You tell your agent what t
 
 Built for the Long Tail hackathon (AI Agents track), December 2026.
 
-[sohook.ozlab.xyz](https://sohook.ozlab.xyz) · [skill.md](https://sohook.ozlab.xyz/skill.md) · [Demo video](#demo) · [How CoinGecko's API is used](#how-the-coingecko-api-is-used) · [How Solana is used](#how-solana-is-used)
+[sohook.ozlab.xyz](https://sohook.ozlab.xyz) · [skill.md](https://sohook.ozlab.xyz/skill.md) · [Demo video](https://www.youtube.com/watch?v=MjYw7zoW_wc) · [How CoinGecko's API is used](#how-the-coingecko-api-is-used) · [How Solana is used](#how-solana-is-used)
 
 ![sohook.ozlab.xyz: SoHook picks one transfer out of the stream and sends the notification](screenshots/site.png)
 
@@ -27,7 +27,9 @@ Data provided by CoinGecko
 
 ## Demo
 
-Demo video: _link coming soon_.
+[![SoHook: Solana alerts your AI agent sets up for you (demo video)](https://img.youtube.com/vi/MjYw7zoW_wc/maxresdefault.jpg)](https://www.youtube.com/watch?v=MjYw7zoW_wc)
+
+Watch on YouTube: https://www.youtube.com/watch?v=MjYw7zoW_wc
 
 ## Use it from your agent
 
