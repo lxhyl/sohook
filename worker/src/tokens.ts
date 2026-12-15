@@ -38,6 +38,11 @@ export function priceMint(mint: string): string {
   return mint === NATIVE_SOL ? WSOL_MINT : mint;
 }
 
+/** Whether a price mint (see priceMint) is one of the genuine tokens in KNOWN_TOKENS. */
+export function isVerifiedPriceMint(mint: string): boolean {
+  return Object.values(KNOWN_TOKENS).some((t) => priceMint(t.mint) === mint);
+}
+
 export function knownSymbol(mint: string): string | undefined {
   for (const [sym, t] of Object.entries(KNOWN_TOKENS)) if (t.mint === mint && sym !== "WSOL") return sym;
   return undefined;

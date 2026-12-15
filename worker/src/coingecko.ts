@@ -92,13 +92,19 @@ export class CoinGecko {
     return value;
   }
 
-  async tokenPrices(mints: string[]): Promise<Record<string, number | null>> {
+  /**
+   * Onchain USD prices. includeInactive also prices from pools CoinGecko marks inactive: on Solana that is
+   * the only way USDC and USDT get a price, but it would also give dead spam tokens one, so use it only
+   * for tokens already known to be genuine.
+   */
+  async tokenPrices(mints: string[], opts: { includeInactive?: boolean } = {}): Promise<Record<string, number | null>> {
     const out: Record<string, number | null> = {};
     const unique = [...new Set(mints)];
     for (let i = 0; i < unique.length; i += 30) {
       const chunk = unique.slice(i, i + 30);
       const body = await this.get<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>(
         `/onchain/simple/networks/solana/token_price/${chunk.join(",")}`,
+        opts.includeInactive ? { include_inactive_source: "true" } : {},
       );
       const prices = body?.data?.attributes?.token_prices ?? {};
       for (const m of chunk) out[m] = num(prices[m] ?? prices[m.toLowerCase()]);

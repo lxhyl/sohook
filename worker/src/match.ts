@@ -5,7 +5,7 @@ import type { WalletTransfer } from "./filter";
 import { parseEnhanced, type Transfer } from "./helius";
 import { recordEvents, type NewEvent } from "./events";
 import { cleanName, transferBody } from "./render";
-import { knownSymbol, NATIVE_SOL, priceMint, WSOL_MINT } from "./tokens";
+import { isVerifiedPriceMint, knownSymbol, NATIVE_SOL, priceMint, WSOL_MINT } from "./tokens";
 import { nowSec, shortAddr } from "./util";
 
 const DUST_USD = 0.01;
@@ -18,6 +18,39 @@ interface Verdict {
   info: TokenInfo | null;
   symbol: string;
   ignored?: string;
+}
+
+/**
+ * USD prices for price mints (see priceMint). failed means CoinGecko couldn't be reached, and a failed
+ * lookup is not "no price": a token isn't spam just because CoinGecko was down.
+ */
+export async function lookUpPrices(cg: CoinGecko, mints: string[]): Promise<{ prices: Record<string, number | null>; failed: boolean }> {
+  let prices: Record<string, number | null> = {};
+  let failed = false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      prices = await cg.tokenPrices(mints);
+      failed = false;
+      break;
+    } catch (e) {
+      failed = true;
+      console.error("coingecko prices failed:", e instanceof Error ? e.message : e);
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  // CoinGecko leaves some genuine tokens unpriced from active pools (USDC and USDT on Solana, for one).
+  // For tokens in our verified table only, ask again with inactive pools included: an unknown token
+  // must not pick up a stale price from a dead pool.
+  const unpriced = [...new Set(mints)].filter((m) => prices[m] == null && isVerifiedPriceMint(m));
+  if (!failed && unpriced.length) {
+    try {
+      const more = await cg.tokenPrices(unpriced, { includeInactive: true });
+      for (const m of unpriced) if (more[m] != null) prices[m] = more[m];
+    } catch (e) {
+      console.error("coingecko prices (inactive sources) failed:", e instanceof Error ? e.message : e);
+    }
+  }
+  return { prices, failed };
 }
 
 /**
@@ -65,20 +98,7 @@ export async function processHeliusPayload(env: AppEnv, payload: unknown, opts: 
 
   const all = [...groups.values()].flatMap((g) => g.transfers);
   const cg = opts.cg ?? coingecko(env);
-  let prices: Record<string, number | null> = {};
-  // A failed lookup is not "no price": the token isn't spam just because CoinGecko was unreachable.
-  let priceLookupFailed = false;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      prices = await cg.tokenPrices(all.map((t) => priceMint(t.mint)));
-      priceLookupFailed = false;
-      break;
-    } catch (e) {
-      priceLookupFailed = true;
-      console.error("coingecko prices failed:", e instanceof Error ? e.message : e);
-      if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
-    }
-  }
+  const { prices, failed: priceLookupFailed } = await lookUpPrices(cg, all.map((t) => priceMint(t.mint)));
   // Name and risk flags, for tokens that could be forwarded: an explicitly watched mint, or one with a
   // price. Unpriced tokens under asset "any" are dropped as likely spam, so they need no lookup.
   const explicitMints = new Set(alerts.map((a) => a.mint).filter((m): m is string => m !== null));
